@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explora RIASEC</title>
+<meta name="description" content="Prototipo navegable de una plataforma web de exploración vocacional para estudiantes de bachillerato. El usuario ingresa con un alias, realiza seis experiencias breves (una por tipología RIASEC), ve su perfil de exploración en un hexágono y recibe recomendaciones explicadas. Incluye un modo de revisión que ejecuta los siete casos de prueba y cuatro casos complementarios, y un simulador para armar casos propios.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+
+/* Layout: barra superior fija + columna central de 960px; tarjetas solo para experiencias y paneles */
+:root{
+  --bg:#f3f6f6; --surface:#ffffff; --fg:#17262b; --muted:#5b6b70; --line:#d7e0e1;
+  --accent:#0f7c86; --accent-soft:#dff1f2; --ok:#2f7d4f; --ok-soft:#e2f2e8; --warn:#a2541c; --warn-soft:#f8e9dc;
+  --R:#c0623a; --I:#3a6fb0; --A:#9a4fa6; --S:#2f8f6a; --E:#c49a1c; --C:#5e6b78;
+  --display:"Sora",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1719; --surface:#172225; --fg:#e4eeef; --muted:#9db0b4; --line:#2a3a3e;
+  --accent:#4cc0c9; --accent-soft:#163a3e; --ok:#6fcf97; --ok-soft:#173326; --warn:#f0a56b; --warn-soft:#3a2617;
+  --R:#e08a64; --I:#78a5e0; --A:#c58bd0; --S:#5fc49b; --E:#e3c157; --C:#9aa8b6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1719; --surface:#172225; --fg:#e4eeef; --muted:#9db0b4; --line:#2a3a3e;
+  --accent:#4cc0c9; --accent-soft:#163a3e; --ok:#6fcf97; --ok-soft:#173326; --warn:#f0a56b; --warn-soft:#3a2617;
+  --R:#e08a64; --I:#78a5e0; --A:#c58bd0; --S:#5fc49b; --E:#e3c157; --C:#9aa8b6; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{max-width:960px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{font-family:var(--display);font-weight:700;font-size:17px;color:var(--fg);text-decoration:none;display:flex;align-items:center;gap:8px}
+.brand svg{width:22px;height:22px}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav a{color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:6px;font-weight:500;font-size:14px}
+nav a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,.opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--warn);background:var(--warn-soft);padding:3px 8px;border-radius:4px;font-weight:600}
+main{max-width:960px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.25;margin:0}
+h1{font-size:26px} h2{font-size:20px} h3{font-size:16px}
+p{margin:0}
+.stack{display:flex;flex-direction:column;gap:16px}
+.lead{color:var(--muted);max-width:65ch}
+.notice{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);padding:12px 14px;border-radius:6px;font-size:14px;max-width:70ch}
+.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;background:var(--accent);color:var(--surface)}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn.quiet{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input[type=text]{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);min-width:0;width:240px;max-width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card.rec{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.type{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.dot{width:10px;height:10px;border-radius:50%}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.pill{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.pill.completada{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.abandonada{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.rec{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.why{font-size:13px;color:var(--muted);background:var(--accent-soft);padding:8px 10px;border-radius:6px}
+.exp-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start}
+.timer{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);text-align:right}
+.track{height:6px;background:var(--line);border-radius:3px;overflow:hidden;width:200px;max-width:100%;margin-top:4px}
+.track i{display:block;height:100%;background:var(--accent);width:0}
+.task{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{text-align:left;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);cursor:pointer}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.fb{font-size:14px;color:var(--ok);background:var(--ok-soft);padding:8px 10px;border-radius:6px}
+.steps{display:flex;gap:6px}
+.steps span{width:28px;height:4px;border-radius:2px;background:var(--line)}
+.steps span.on{background:var(--accent)}
+.profile{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:720px){.profile{grid-template-columns:1fr}}
+.hex svg{width:100%;max-width:380px;height:auto;display:block;margin:0 auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--warn);font-weight:600}
+.small{font-size:13px;color:var(--muted)}
+.score{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.score div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center}
+.score b{display:block;font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
+.score small{font-size:11px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="#catalogo"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Explora RIASEC</a>
+  <span class="tag">Prototipo · datos ficticios</span>
+  <nav id="nav">
+    <a href="#catalogo" data-v="catalogo">Experiencias</a>
+    <a href="#perfil" data-v="perfil">Mi perfil</a>
+    <a href="#revision" data-v="revision">Modo revisión</a>
+  </nav>
+</div></header>
+<main id="app"></main>
+
+<script>
+const DIMS={R:"Realista",I:"Investigativo",A:"Artístico",S:"Social",E:"Emprendedor",C:"Convencional"};
+const HEX=["R","I","A","S","E","C"];
+const DEMO_DUR=30; // modo demostración: 30 s en lugar de 300 s
+const EXPS=[
+ {id:"R",t:"Ingeniería en el muelle",rol:"ingeniero o ingeniera civil",d:"Revisa el muelle de pescadores de tu comunidad, que presenta daños después de un fuerte oleaje.",car:["Ingeniería Civil","Ingeniería Mecánica","Ingeniería en Petróleos","Electricidad"],tasks:[
+  {q:"Llegas al muelle y ves grietas en algunos pilotes. ¿Qué haces primero?",o:[["Mido las grietas y marco en un plano dónde están","Así trabaja la ingeniería: primero se mide y se registra el daño con precisión."],["Pido que cierren el muelle de inmediato","La seguridad es prioridad, pero antes conviene saber qué tan grave es el daño."],["Pregunto a los pescadores desde cuándo está así","Escuchar a quienes usan la obra ayuda, aunque luego hay que medir."]]},
+  {q:"Debes elegir el material para reforzar los pilotes, que están en agua salada.",o:[["Hormigón con aditivos resistentes a la sal","Elegir materiales según el ambiente es una decisión clave en ingeniería."],["La madera más barata","El costo importa, pero en agua salada la madera común se deteriora rápido."],["El material que se use en la ciudad","Lo que funciona en tierra no siempre resiste el mar."]]},
+  {q:"Terminó la reparación. ¿Cómo compruebas que el muelle es seguro?",o:[["Hago una prueba de carga y la comparo con el diseño","Las obras se prueban con datos antes de entregarse."],["Lo veo firme y lo entrego","A simple vista no se detectan todas las fallas."],["Espero a ver si resiste el próximo oleaje","Esperar a que falle pone en riesgo a las personas."]]}]},
+ {id:"I",t:"Investigación en la bahía",rol:"biólogo o bióloga marina",d:"Los pescadores dicen que cada vez hay menos peces en la bahía. Investiga qué está pasando.",car:["Biología","Biología Marina","Medicina","Química","Ingeniería Ambiental"],tasks:[
+  {q:"Antes de salir al mar, ¿qué haces?",o:[["Planteo posibles causas: temperatura del agua, contaminación, pesca excesiva","La investigación empieza con hipótesis que luego se comprueban."],["Salgo a pescar para ver si es cierto","Observar ayuda, pero sin un plan es difícil sacar conclusiones."],["Busco una respuesta en redes sociales","Las opiniones no reemplazan los datos medidos."]]},
+  {q:"Tomaste muestras de agua en tres puntos de la bahía. ¿Qué haces con ellas?",o:[["Las analizo en el laboratorio y comparo los resultados entre puntos","Comparar mediciones permite encontrar patrones."],["Las guardo para después","Las muestras pierden valor si no se analizan a tiempo."],["Analizo solo la más turbia","Una sola muestra puede llevar a conclusiones equivocadas."]]},
+  {q:"El punto cerca de un desagüe tiene menos oxígeno. ¿Qué concluyes?",o:[["Es una pista; repito la medición otra semana antes de afirmarlo","Repetir antes de concluir es la base del método científico."],["El desagüe es el único culpable","Un dato apoya una hipótesis, pero no descarta otras causas."],["No significa nada","Todo dato aporta información si se interpreta con cuidado."]]}]},
+ {id:"A",t:"Estudio de diseño",rol:"diseñador o diseñadora gráfica",d:"Crea la identidad visual del festival cultural de la provincia: logo, colores y afiche.",car:["Diseño Gráfico","Arquitectura","Artes Plásticas","Comunicación Audiovisual","Música"],tasks:[
+  {q:"El cliente quiere que el festival «se sienta costeño». ¿Por dónde empiezas?",o:[["Hago bocetos rápidos de varias ideas","Los diseñadores exploran muchas ideas antes de elegir una."],["Busco un afiche parecido y lo copio","Inspirarse está bien; copiar no permite crear algo propio."],["Elijo primero la letra del título","La tipografía importa, pero primero va el concepto general."]]},
+  {q:"¿Qué paleta de colores propones?",o:[["Tonos del mar, la arena y el atardecer","Los colores comunican el tema sin necesidad de palabras."],["Blanco y negro elegante","Puede funcionar si responde a una intención clara."],["Muchos colores llamativos","Demasiados colores dificultan leer el mensaje."]]},
+  {q:"El cliente dice que el título no se lee de lejos. ¿Qué haces?",o:[["Aumento el contraste y el tamaño, y le muestro dos versiones","Recibir críticas y proponer alternativas es parte del trabajo creativo."],["Lo dejo así porque es mi estilo","El estilo cuenta, pero el diseño debe cumplir su función."],["Quito el título","Sin título el afiche pierde su mensaje."]]}]},
+ {id:"S",t:"Salud comunitaria",rol:"enfermero o enfermera comunitaria",d:"Acompaña una jornada de salud en un barrio: recibe a las personas, explica cuidados y da seguimiento.",car:["Enfermería","Psicología","Educación","Trabajo Social","Medicina"],tasks:[
+  {q:"Una señora llega nerviosa porque su hijo tiene fiebre. ¿Qué haces primero?",o:[["La escucho con calma y le pregunto desde cuándo tiene fiebre","Escuchar primero da confianza y permite entender la situación."],["Le digo que espere su turno","El orden es necesario, pero una palabra de calma ayuda mucho."],["Le receto un medicamento","Recetar no es tu función; primero se valora y se deriva."]]},
+  {q:"Debes explicarle cómo cuidar al niño en casa. ¿Cómo lo haces?",o:[["Con palabras sencillas y le pido que me repita los pasos","Comprobar que la persona entendió es clave al educar en salud."],["Le entrego un folleto","Ayuda, pero no todas las personas leen o entienden el folleto."],["Le explico con términos médicos","Los términos técnicos pueden confundir a quien no los conoce."]]},
+  {q:"Al día siguiente, ¿cómo das seguimiento?",o:[["La llamo para preguntar cómo sigue el niño","El seguimiento muestra interés y previene complicaciones."],["Espero que vuelva si empeora","Algunas personas no regresan aunque lo necesiten."],["Doy el caso por cerrado","Sin seguimiento no se sabe si el cuidado funcionó."]]}]},
+ {id:"E",t:"Gerencia turística",rol:"administrador o administradora de empresas turísticas",d:"Lanza un paquete turístico para el feriado en la provincia y decide cómo venderlo.",car:["Administración de Empresas","Turismo y Hotelería","Marketing","Comercio Exterior","Derecho"],tasks:[
+  {q:"Tienes un presupuesto pequeño para el lanzamiento. ¿En qué lo inviertes primero?",o:[["En un paquete básico de prueba con pocos cupos","Empezar pequeño permite medir la demanda con menos riesgo."],["En una gran valla publicitaria","La publicidad ayuda, pero primero conviene validar el producto."],["Lo guardo hasta estar seguro","La prudencia es útil, pero el proyecto no arranca."]]},
+  {q:"Otra agencia ofrece un paquete más barato. ¿Qué haces?",o:[["Agrego algo distinto: tour en lancha y comida típica","Diferenciarse es una estrategia clave en los negocios."],["Bajo mucho el precio","Podrías vender más pero sin ganar lo suficiente."],["Cancelo el paquete","Rendirse pronto impide aprender del mercado."]]},
+  {q:"Vendiste todos los cupos en dos días. ¿Qué decides?",o:[["Negocio más cupos con los hoteles y armo un equipo","Crecer cuando hay demanda es una decisión de gerencia."],["Repito lo mismo el próximo feriado","Funciona, pero podrías perder clientes."],["Subo el precio al doble","Podría alejar a los clientes que ya confiaron en ti."]]}]},
+ {id:"C",t:"Oficina contable",rol:"contador o contadora",d:"Realiza el cierre de mes de una ferretería: registros, diferencias y reporte final.",car:["Contabilidad y Auditoría","Finanzas","Economía","Gestión de la Información","Administración Pública"],tasks:[
+  {q:"Recibes facturas y recibos desordenados. ¿Cómo empiezas?",o:[["Los clasifico por fecha y tipo, y los registro uno por uno","Un registro ordenado es la base de la contabilidad."],["Sumo todo directamente","Sin registrar cada documento es fácil equivocarse."],["Guardo todo en una caja","Así no se puede saber qué entró ni qué salió."]]},
+  {q:"El banco muestra $50 menos de lo que dicen tus registros. ¿Qué haces?",o:[["Reviso movimiento por movimiento hasta encontrar la diferencia","Conciliar cuentas con paciencia es parte esencial del trabajo."],["Cambio el registro para que cuadre","Ajustar sin explicar oculta errores o problemas."],["Lo ignoro porque es poco dinero","Las diferencias pequeñas pueden esconder errores mayores."]]},
+  {q:"¿Cómo entregas el cierre al dueño de la ferretería?",o:[["Un reporte claro con ingresos, gastos y saldo, con fecha y firma","Un reporte ordenado permite tomar buenas decisiones."],["Le cuento los resultados de palabra","Sin un documento es difícil revisar después."],["Le envío todas las facturas","Los datos sin resumir no ayudan a decidir."]]}]}
+];
+// ---------- estado ----------
+const S={alias:null,visits:[],events:[],cur:null};
+function ev(tipo,exp,detalle){S.events.push({t:new Date(),tipo,exp,detalle:detalle||""});}
+// ---------- motor de reglas (mismas funciones para la sesión y los casos de prueba) ----------
+function dist(a,b){const d=Math.abs(HEX.indexOf(a)-HEX.indexOf(b));return Math.min(d,6-d);}
+function estados(visits){
+  const st={};HEX.forEach(k=>st[k]="pendiente");
+  visits.forEach(v=>{ if(v.res==="incidental")return;
+    if(v.res==="completada")st[v.exp]="completada";
+    else if(v.res==="abandonada"&&st[v.exp]!=="completada")st[v.exp]="abandonada"; });
+  return st;
+}
+function perfil(visits,dur){
+  const sc={};HEX.forEach(k=>sc[k]=0);
+  const best={};
+  visits.filter(v=>v.res==="completada").forEach(v=>{const p=3+(v.perm>=0.6*dur?1:0);best[v.exp]=Math.max(best[v.exp]||0,p);});
+  Object.keys(best).forEach(k=>sc[k]=best[k]);
+  const vals=HEX.map(k=>sc[k]),mx=Math.max(...vals);
+  let dom=[];
+  if(mx>0&&!vals.every(x=>x===mx))dom=HEX.filter(k=>sc[k]===mx);
+  return{sc,dom};
+}
+function recomendar(visits,dom){
+  if(!dom.length)return[];
+  const st=estados(visits);
+  return HEX.filter(k=>st[k]==="pendiente")
+    .map(k=>({k,d:Math.min(...dom.map(x=>dist(x,k)))}))
+    .sort((a,b)=>a.d-b.d||HEX.indexOf(a.k)-HEX.indexOf(b.k))
+    .slice(0,2)
+    .map(r=>{const near=dom.find(x=>dist(x,r.k)===r.d);
+      return{...r,near,why:`Te sugerimos esta experiencia porque la tipología ${DIMS[r.k]} está ${r.d===1?"junto a":"cerca de"} ${DIMS[near]}, tu tipología con más puntos, en el hexágono RIASEC. Es una sugerencia para seguir explorando, no un resultado sobre tu vocación.`};});
+}
+// ---------- vistas ----------
+const app=document.getElementById("app");
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function typeLbl(k){return `<span class="type" style="color:var(--${k})"><span class="dot" style="background:var(--${k})"></span>${DIMS[k]}</span>`;}
+function vInicio(){
+  return `<section class="stack" style="max-width:640px">
+   <h1>Explora campos profesionales viviendo situaciones breves</h1>
+   <p class="lead">Seis experiencias de unos 5 minutos en las que asumes el rol de un profesional: ingeniería, investigación, diseño, salud, gestión de empresas y contabilidad. Cada una se relaciona con un tipo del modelo RIASEC y con varias carreras. Con lo que hagas, la plataforma arma tu perfil de exploración y te sugiere qué probar después.</p>
+   <div class="notice"><b>Antes de empezar:</b> esta plataforma es un recurso complementario. No es un test psicológico, no evalúa tus aptitudes y no decide qué carrera debes estudiar. Para eso está el acompañamiento del DECE de tu colegio.</div>
+   <form id="fIn" class="row"><label for="alias" class="small">Escribe un alias (no uses tu nombre real)</label>
+    <div class="row" style="width:100%"><input id="alias" type="text" maxlength="20" value="explorador_07" autocomplete="off"><button class="btn">Comenzar</button></div></form>
+   <p class="small">Modo demostración: la duración planificada de cada experiencia se reduce a ${DEMO_DUR} s para poder probar la regla del 60 %.</p>
+  </section>`;
+}
+function vCatalogo(){
+  const st=estados(S.visits),{dom}=perfil(S.visits,DEMO_DUR),rec=recomendar(S.visits,dom),rk=rec.map(r=>r.k);
+  const done=HEX.filter(k=>st[k]==="completada").length;
+  return `<section class="stack">
+   <div class="exp-head"><div class="stack" style="gap:6px"><h1>Hola, ${esc(S.alias)}</h1>
+   <p class="lead">${done?`Has completado ${done} de 6 experiencias.`:"Elige cualquier experiencia para empezar. No hay respuestas correctas o incorrectas."}</p></div>
+   <a class="btn ghost" href="#perfil" style="text-decoration:none">Ver mi perfil</a></div>
+   <div class="grid">${EXPS.map(e=>{const r=rec.find(x=>x.k===e.id);return `<article class="card ${r?"rec":""}">
+     <div class="meta">${typeLbl(e.id)}<span class="pill ${r?"rec":st[e.id]}">${r?"Recomendada":st[e.id]}</span></div>
+     <h3>${e.t}</h3><p class="small">${e.d}</p>
+     <p class="small"><b>Carreras relacionadas:</b> ${e.car.join(", ")}</p>
+     ${r?`<p class="why">${r.why}</p>`:""}
+     <div class="meta"><span>~5 min · 3 situaciones</span><button class="btn ${st[e.id]==="completada"?"quiet":""}" data-go="${e.id}">${st[e.id]==="completada"?"Repetir":st[e.id]==="abandonada"?"Retomar":"Iniciar"}</button></div>
+   </article>`;}).join("")}</div>
+  </section>`;
+}
+function vExp(){
+  const c=S.cur,e=EXPS.find(x=>x.id===c.exp),t=e.tasks[c.i],sel=c.ans[c.i];
+  return `<section class="stack" style="max-width:720px">
+   <div class="exp-head"><div class="stack" style="gap:6px">${typeLbl(e.id)}<h1>${e.t}</h1><p class="small">Hoy trabajas como ${e.rol}.</p></div>
+    <div class="timer"><span id="tm">0 s</span> de ${DEMO_DUR} s planificados<div class="track"><i id="tb"></i></div><span id="tm60" class="small"></span></div></div>
+   <div class="steps">${e.tasks.map((_,j)=>`<span class="${j<=c.i?"on":""}"></span>`).join("")}</div>
+   <div class="task"><p class="small">Situación ${c.i+1} de 3</p><h2>${t.q}</h2>
+    <div class="opts">${t.o.map((o,j)=>`<button class="opt" data-opt="${j}" aria-pressed="${sel===j}">${o[0]}</button>`).join("")}</div>
+    ${sel!=null?`<p class="fb">${t.o[sel][1]}</p>`:""}
+   </div>
+   <div class="row" style="justify-content:space-between"><button class="btn quiet" id="salir">Salir de la experiencia</button>
+    <button class="btn" id="next" ${sel==null?"disabled":""}>${c.i<2?"Siguiente situación":"Terminar experiencia"}</button></div>
+  </section>`;
+}
+function hexSVG(sc){
+  const cx=190,cy=180,R=130,max=4,pt=(i,r)=>{const a=-Math.PI/2+i*Math.PI/3;return[cx+r*Math.cos(a),cy+r*Math.sin(a)];};
+  let g="";
+  for(let l=1;l<=max;l++){g+=`<polygon points="${HEX.map((_,i)=>pt(i,R*l/max).join(",")).join(" ")}" fill="none" stroke="var(--line)" stroke-width="1"/>`;}
+  HEX.forEach((k,i)=>{const[x,y]=pt(i,R);g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`;
+    const[lx,ly]=pt(i,R+26);g+=`<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle" font-family="Sora,sans-serif" font-size="13" font-weight="600" fill="var(--${k})">${k} · ${sc[k]}</text>`;});
+  const poly=HEX.map((k,i)=>pt(i,R*Math.min(sc[k],max)/max).join(",")).join(" ");
+  g+=`<polygon points="${poly}" fill="var(--accent)" fill-opacity=".22" stroke="var(--accent)" stroke-width="2"/>`;
+  HEX.forEach((k,i)=>{if(sc[k]>0){const[x,y]=pt(i,R*Math.min(sc[k],max)/max);g+=`<circle cx="${x}" cy="${y}" r="4" fill="var(--accent)"/>`;}});
+  [1,2,3,4].forEach(l=>{const[x,y]=pt(0,R*l/max);g+=`<text x="${x+6}" y="${y}" font-size="10" fill="var(--muted)" dominant-baseline="middle">${l}</text>`;});
+  return `<svg viewBox="0 0 380 360" role="img" aria-label="Perfil de exploración en hexágono RIASEC">${g}</svg>`;
+}
+function vPerfil(){
+  const{sc,dom}=perfil(S.visits,DEMO_DUR),rec=recomendar(S.visits,dom),st=estados(S.visits);
+  const allEq=HEX.every(k=>sc[k]===sc.R)&&sc.R>0;
+  const domTxt=dom.length?`Tu exploración hasta ahora se concentra en <b>${dom.map(k=>DIMS[k]).join(" y ")}</b>.`:allEq?"Exploraste todas las tipologías con el mismo puntaje: tu perfil es indiferenciado.":"Aún no hay puntajes. Completa una experiencia para empezar tu perfil.";
+  return `<section class="stack">
+   <h1>${dom.length?`Tu exploración se inclina hacia ${dom.map(k=>DIMS[k]).join(" y ")}`:"Tu perfil de exploración"}</h1>
+   <div class="profile">
+    <div class="card hex">${hexSVG(sc)}
+     <div class="score">${HEX.map(k=>`<div><b style="color:var(--${k})">${sc[k]}</b><small>${k} · ${st[k].slice(0,4)}.</small></div>`).join("")}</div>
+     <p class="small">3 puntos por experiencia completada y 1 adicional si dedicaste al menos el 60 % del tiempo planificado. Las visitas de menos de 5 s no cuentan.</p></div>
+    <div class="stack">
+     <p>${domTxt}</p>
+     <div class="notice">Este perfil describe lo que exploraste en la plataforma, no tu vocación ni tus aptitudes. Conversa los resultados con el DECE de tu colegio.</div>
+     <h2>Te sugerimos explorar</h2>
+     ${rec.length?rec.map(r=>`<article class="card rec"><div class="meta">${typeLbl(r.k)}<span class="pill rec">Distancia ${r.d} en el hexágono</span></div>
+       <h3>${EXPS.find(e=>e.id===r.k).t}</h3><p class="small"><b>Carreras relacionadas:</b> ${EXPS.find(e=>e.id===r.k).car.join(", ")}</p><p class="why">${r.why}</p>
+       <div><button class="btn" data-go="${r.k}">Iniciar</button></div></article>`).join("")
+      :`<p class="small">${HEX.every(k=>st[k]!=="pendiente")?"No quedan experiencias pendientes por recomendar.":"Todavía no hay recomendaciones personalizadas. Las experiencias se muestran en el orden base R-I-A-S-E-C."}</p>`}
+    </div></div>
+  </section>`;
+}
+// ---------- casos de prueba (Tabla 3 del anteproyecto) ----------
+const D=300;
+const CASOS=[
+ {c:"C1",desc:"No registra interacciones",v:[],sc:{},dom:[],rec:[]},
+ {c:"C2",desc:"Completa I con permanencia suficiente",v:[{exp:"I",res:"completada",perm:240}],sc:{I:4},dom:["I"],rec:["R","A"]},
+ {c:"C3",desc:"Completa A y S (permanencia suficiente); abandona R",v:[{exp:"R",res:"abandonada",perm:40},{exp:"A",res:"completada",perm:250},{exp:"S",res:"completada",perm:260}],sc:{A:4,S:4},dom:["A","S"],rec:["I","E"]},
+ {c:"C4",desc:"Completa C (permanencia suficiente); visita E 3 s",v:[{exp:"C",res:"completada",perm:250},{exp:"E",res:"incidental",perm:3}],sc:{C:4},dom:["C"],rec:["R","E"]},
+ {c:"C5",desc:"Completa las seis con permanencia suficiente",v:HEX.map(k=>({exp:k,res:"completada",perm:280})),sc:{R:4,I:4,A:4,S:4,E:4,C:4},dom:[],rec:[]},
+ {c:"C6",desc:"Completa R (suficiente), I y A (insuficiente)",v:[{exp:"R",res:"completada",perm:250},{exp:"I",res:"completada",perm:120},{exp:"A",res:"completada",perm:100}],sc:{R:4,I:3,A:3},dom:["R"],rec:["C","E"]},
+ {c:"C7",desc:"Entra a las seis y las abandona",v:HEX.map(k=>({exp:k,res:"abandonada",perm:30})),sc:{},dom:[],rec:[]}
+];
+const EXTRA=[
+ {c:"C8",desc:"Completa R y A (suficiente): tres pendientes a distancia 1 (I, S, C)",v:[{exp:"R",res:"completada",perm:250},{exp:"A",res:"completada",perm:240}],sc:{R:4,A:4},dom:["R","A"],rec:["I","S"],nota:"Desempate por orden base R-I-A-S-E-C"},
+ {c:"C9",desc:"Abandona I y luego la retoma y completa (suficiente)",v:[{exp:"I",res:"abandonada",perm:20},{exp:"I",res:"completada",perm:230}],sc:{I:4},dom:["I"],rec:["R","A"],nota:"La completitud posterior reemplaza el abandono"},
+ {c:"C10",desc:"Visita las seis experiencias menos de 5 s cada una",v:HEX.map(k=>({exp:k,res:"incidental",perm:2})),sc:{},dom:[],rec:[],nota:"Ningún clic incidental cambia el perfil"},
+ {c:"C11",desc:"Completa E justo en el umbral (180 s de 300 s)",v:[{exp:"E",res:"completada",perm:180}],sc:{E:4},dom:["E"],rec:["S","C"],nota:"El 60 % exacto suma el punto adicional"}
+];
+const OPC=[["sin","Sin interacción"],["inc","Visita < 5 s"],["aba","Abandonada"],["c3","Completada < 60 %"],["c4","Completada ≥ 60 %"]];
+const SIM={R:"sin",I:"sin",A:"c4",S:"sin",E:"sin",C:"c3"};
+function simVisits(){return HEX.flatMap(k=>{const o=SIM[k];return o==="sin"?[]:[{exp:k,res:o==="inc"?"incidental":o==="aba"?"abandonada":"completada",perm:o==="inc"?3:o==="aba"?40:o==="c3"?120:240}];});}
+function vSim(){
+  const v=simVisits(),{sc,dom}=perfil(v,D),rec=recomendar(v,dom),st=estados(v);
+  const pend=HEX.filter(k=>st[k]==="pendiente");
+  const steps=[
+   `<b>1. Puntaje:</b> ${HEX.map(k=>`${k}=${sc[k]}`).join(" · ")}`,
+   `<b>2. Predominante:</b> ${dom.length?dom.map(k=>DIMS[k]).join(" y "):HEX.every(k=>sc[k]===sc.R)&&sc.R>0?"ninguna (perfil indiferenciado)":"ninguna (sin puntajes)"}`,
+   `<b>3. Elegibles (pendientes):</b> ${pend.length?pend.map(k=>dom.length?`${k} (distancia ${Math.min(...dom.map(x=>dist(x,k)))})`:k).join(", "):"ninguna"}`,
+   `<b>4. Recomendaciones:</b> ${rec.length?rec.map(r=>DIMS[r.k]).join(" y "):"ninguna personalizada"}`];
+  return `<div class="card stack" id="simbox"><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px">
+   ${HEX.map(k=>`<label class="stack" style="gap:4px" for="sim-${k}">${typeLbl(k)}<select id="sim-${k}" data-sim="${k}" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)">${OPC.map(o=>`<option value="${o[0]}" ${SIM[k]===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></label>`).join("")}</div>
+   <div class="stack" style="gap:6px">${steps.map(s=>`<p>${s}</p>`).join("")}</div>
+   ${rec.map(r=>`<p class="why">${r.why}</p>`).join("")}</div>`;
+}
+function fmtSc(sc){const s=HEX.filter(k=>sc[k]).map(k=>`${k}=${sc[k]}`).join(", ");return s||"Sin puntajes";}
+function filaCaso(cs){const{sc,dom}=perfil(cs.v,D),rec=recomendar(cs.v,dom).map(r=>r.k);
+    const exp={};HEX.forEach(k=>exp[k]=cs.sc[k]||0);
+    const okP=HEX.every(k=>exp[k]===sc[k])&&dom.join()===cs.dom.join(),okR=rec.join()===cs.rec.join();
+    return{ok:okP&&okR,html:`<tr><td><b>${cs.c}</b></td><td>${cs.desc}${cs.nota?`<br><span class="small">${cs.nota}</span>`:""}</td><td>${fmtSc(exp)}; dom.: ${cs.dom.join("/")||"ninguna"}<br>Rec.: ${cs.rec.join(", ")||"ninguna"}</td>
+     <td>${fmtSc(sc)}; dom.: ${dom.join("/")||"ninguna"}<br>Rec.: ${rec.join(", ")||"ninguna"}</td><td class="${okP&&okR?"ok":"bad"}">${okP&&okR?"Cumple":"No cumple"}</td></tr>`};}
+function vRevision(){
+  let ok=0;
+  const ex=EXTRA.map(filaCaso),extraOk=ex.filter(x=>x.ok).length,extraRows=ex.map(x=>x.html).join("");
+  const rows=CASOS.map(cs=>{const{sc,dom}=perfil(cs.v,D),rec=recomendar(cs.v,dom).map(r=>r.k);
+    const exp={};HEX.forEach(k=>exp[k]=cs.sc[k]||0);
+    const okP=HEX.every(k=>exp[k]===sc[k])&&dom.join()===cs.dom.join(),okR=rec.slice().sort().join()===cs.rec.slice().sort().join();
+    if(okP&&okR)ok++;
+    return `<tr><td><b>${cs.c}</b></td><td>${cs.desc}</td><td>${fmtSc(exp)}; dom.: ${cs.dom.join("/")||"ninguna"}<br>Rec.: ${cs.rec.join(", ")||"ninguna"}</td>
+     <td>${fmtSc(sc)}; dom.: ${dom.join("/")||"ninguna"}<br>Rec.: ${rec.join(", ")||"ninguna"}</td><td class="${okP&&okR?"ok":"bad"}">${okP&&okR?"Cumple":"No cumple"}</td></tr>`;}).join("");
+  const evRows=S.events.slice(-40).reverse().map(e=>`<tr><td class="num">${e.t.toLocaleTimeString()}</td><td>${e.tipo}</td><td>${e.exp||"—"}</td><td>${esc(e.detalle)}</td></tr>`).join("");
+  return `<section class="stack">
+   <h1>Los siete casos de prueba cumplen las reglas definidas: ${ok} de ${CASOS.length}</h1>
+   <p class="lead">Vista para la investigadora y el revisor. Ejecuta los casos de la Tabla 3 con las mismas funciones que usa la sesión del estudiante (duración planificada de 300 s, umbral del 60 % = 180 s). En el sistema final esta vista exige usuario y contraseña (RF-14); en el prototipo está abierta para facilitar la revisión.</p>
+   <div class="row"><span class="pill completada">Cumplimiento funcional: ${Math.round(ok/CASOS.length*100)} %</span><button class="btn ghost" id="rerun">Volver a ejecutar</button></div>
+   <div class="scroll"><table><thead><tr><th>Caso</th><th>Interacciones simuladas</th><th>Resultado esperado</th><th>Resultado obtenido</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <h2>Casos complementarios: ${extraOk} de ${EXTRA.length} cumplen</h2>
+   <p class="small">No forman parte de la Tabla 3. Verifican situaciones límite: desempate, retomar una experiencia abandonada, solo visitas incidentales y el umbral exacto del 60 %.</p>
+   <div class="scroll"><table><thead><tr><th>Caso</th><th>Interacciones simuladas</th><th>Resultado esperado</th><th>Resultado obtenido</th><th>Estado</th></tr></thead><tbody>${extraRows}</tbody></table></div>
+   <h2>Simulador: arma tu propio caso</h2>
+   <p class="small">Elige qué pasó con cada experiencia. El perfil y las recomendaciones se recalculan al instante con las mismas reglas (duración planificada de 300 s).</p>
+   ${vSim()}
+   <h2>Registro de eventos de esta sesión</h2>
+   <p class="small">Cada clic, decisión, inicio, finalización o salida queda registrado con su marca de tiempo (últimos 40).</p>
+   <div class="scroll"><table><thead><tr><th>Hora</th><th>Tipo</th><th>Experiencia</th><th>Detalle</th></tr></thead><tbody>${evRows||`<tr><td colspan="4" class="small">Aún no hay eventos. Realiza una experiencia y vuelve aquí.</td></tr>`}</tbody></table></div>
+  </section>`;
+}
+// ---------- navegación ----------
+let tick=null;
+function leaveExp(motivo){
+  if(!S.cur)return;
+  const perm=(Date.now()-S.cur.start)/1000;
+  const res=perm<5?"incidental":"abandonada";
+  S.visits.push({exp:S.cur.exp,res,perm});
+  ev(res==="incidental"?"visita_incidental":"abandono",S.cur.exp,`${perm.toFixed(1)} s · ${motivo}`);
+  S.cur=null;clearInterval(tick);
+}
+function render(){
+  let v=(location.hash||"#").slice(1);
+  if(!S.alias)v="inicio";
+  if(v!=="experiencia"&&S.cur)leaveExp("salió por navegación");
+  if(v==="experiencia"&&!S.cur)v="catalogo";
+  if(!["inicio","catalogo","perfil","revision","experiencia"].includes(v))v="catalogo";
+  document.querySelectorAll("#nav a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  document.getElementById("nav").hidden=!S.alias;
+  app.innerHTML=v==="inicio"?vInicio():v==="catalogo"?vCatalogo():v==="perfil"?vPerfil():v==="revision"?vRevision():vExp();
+  if(v==="experiencia")startTick();
+  window.scrollTo(0,0);
+}
+function startTick(){clearInterval(tick);const up=()=>{if(!S.cur)return;const s=(Date.now()-S.cur.start)/1000;
+  const tm=document.getElementById("tm"),tb=document.getElementById("tb"),t6=document.getElementById("tm60");if(!tm)return;
+  tm.textContent=Math.floor(s)+" s";tb.style.width=Math.min(100,s/DEMO_DUR*100)+"%";
+  t6.textContent=s>=0.6*DEMO_DUR?"Permanencia ≥ 60 %: +1 punto al completar":`+1 punto al llegar a ${0.6*DEMO_DUR} s`;};up();tick=setInterval(up,500);}
+function go(exp){S.cur={exp,i:0,ans:[],start:Date.now()};ev("inicio",exp);if(location.hash==="#experiencia")render();else location.hash="experiencia";}
+app.addEventListener("submit",e=>{e.preventDefault();const a=document.getElementById("alias").value.trim()||"explorador";S.alias=a;ev("ingreso",null,"alias: "+a);location.hash="catalogo";if(location.hash==="#catalogo")render();});
+app.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.go){go(b.dataset.go);return;}
+  if(b.dataset.opt!=null&&S.cur){S.cur.ans[S.cur.i]=+b.dataset.opt;ev("decision",S.cur.exp,`situación ${S.cur.i+1}, opción ${+b.dataset.opt+1}`);app.innerHTML=vExp();startTick();return;}
+  if(b.id==="next"&&S.cur){
+    if(S.cur.i<2){S.cur.i++;ev("clic",S.cur.exp,"siguiente situación");app.innerHTML=vExp();startTick();}
+    else{const perm=(Date.now()-S.cur.start)/1000;S.visits.push({exp:S.cur.exp,res:"completada",perm});
+      ev("finalizacion",S.cur.exp,`${perm.toFixed(1)} s (${perm>=0.6*DEMO_DUR?"≥":"<"} 60 %)`);S.cur=null;clearInterval(tick);location.hash="perfil";}
+    return;}
+  if(b.id==="salir"){leaveExp("botón Salir");location.hash="catalogo";return;}
+  if(b.id==="rerun"){app.innerHTML=vRevision();}
+});
+app.addEventListener("change",e=>{const s=e.target.closest("select[data-sim]");if(!s)return;SIM[s.dataset.sim]=s.value;
+  const box=document.getElementById("simbox");box.outerHTML=vSim();const n=document.getElementById("sim-"+s.dataset.sim);if(n)n.focus();});
+window.addEventListener("hashchange",render);
+render();
+</script>
+</body>
+</html>
